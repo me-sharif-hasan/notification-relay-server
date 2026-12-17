@@ -1,4 +1,4 @@
-import { requireJwt } from '../middleware/requireJwt.js'
+import { requireSupportJwt } from '../middleware/requireJwt.js'
 import { MAX_REQUEST_BYTES, SupportError, parseCountry } from '../services/support/supportLogic.js'
 
 const BODY_LIMIT = MAX_REQUEST_BYTES
@@ -11,7 +11,7 @@ function fail(request, reply, err) {
 
 // `getService` and `auth` are injected so the routes can be tested without
 // Firebase; `supportRoutes` below wires the real ones.
-export async function registerSupportRoutes(app, { getService, auth = requireJwt }) {
+export async function registerSupportRoutes(app, { getService, auth = requireSupportJwt }) {
   // 'warn' keeps the per-request access log, which holds the client IP, out of the logs.
   const options = { preHandler: auth, logLevel: 'warn' }
 

@@ -1,9 +1,10 @@
-import { createHash } from 'crypto'
+import { createHash, randomUUID } from 'crypto'
 import { verifyIntegrityToken, checkVerdicts } from '../auth/integrity.js'
 import { signJwt } from '../auth/jwt.js'
 import { getSettings } from '../services/settings.js'
 import { verifySubscription, verifyIAP } from '../services/subscription.js'
 import { getEnv } from '../config.js'
+import { restrictedClaims } from '../services/loginScope.js'
 
 function ptHash(token) {
   return createHash('sha256').update(token).digest('hex')
@@ -115,11 +116,6 @@ export async function authRoutes(app) {
       return { success: true, token, expiresIn: 900, plan, offerToken }
     }
 
-    // Legacy clients only send deviceId — require it if no purchase tokens
-    if (!deviceId && !subscriptionPurchaseToken && !iapPurchaseToken) {
-      return reply.code(400).send({ success: false, error: 'integrityToken, packageName and deviceId are required' })
-    }
-
     let verdict
     try {
       verdict = await verifyIntegrityToken(integrityToken, packageName)
@@ -201,12 +197,9 @@ export async function authRoutes(app) {
       return { success: true, token, expiresIn: 900, plan, offerToken }
     }
 
-    // Legacy path: deviceId only, no purchase tokens — always free plan
-    const token = signJwt(
-      { sub: deviceId, plan: 'free', deviceId, appRecognition: check.appRecognition },
-      getEnv('JWT_SECRET')
-    )
-    app.log.info({ packageName, deviceId, appRecognition: check.appRecognition, action: 'jwt_issued_legacy' })
+    const sub = deviceId ?? `restricted:${randomUUID()}`
+    const token = signJwt({ ...restrictedClaims(sub), deviceId, appRecognition: check.appRecognition }, getEnv('JWT_SECRET'))
+    app.log.info({ packageName, deviceId, appRecognition: check.appRecognition, action: 'jwt_issued_restricted' })
     return { success: true, token, expiresIn: 900, plan: 'free', offerToken: deriveOfferToken('free') }
   })
 }
