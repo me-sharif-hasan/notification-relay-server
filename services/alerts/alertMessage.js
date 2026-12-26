@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import { buildAlertData } from '../alertPayload.js'
+import { databaseNotification, databaseSummary } from './databaseAlerts.js'
 
 const LABELS = { cpu: 'CPU', mem: 'Memory', disk: 'Disk' }
 const labelOf = metric => LABELS[metric] ?? metric
@@ -25,10 +26,12 @@ function notificationFor(alerts) {
   const worst = peaks[0]
   const icon = worst.level === 'crit' ? '🔴' : '⚠️'
   const severity = worst.level === 'crit' ? 'Critical' : 'Warning'
+  const database = databaseNotification(icon, peaks, alerts.length)
+  if (database) return database
   if (alerts.length === 1) {
     return { title: `${icon} ${labelOf(worst.metric)} ${severity} — ${worst.host}`, body: `${labelOf(worst.metric)} at ${worst.value}%` }
   }
-  const body = peaks.map(a => `${labelOf(a.metric)} peak ${a.value}%`).join(', ')
+  const body = peaks.map(a => databaseSummary(a) ?? `${labelOf(a.metric)} peak ${a.value}%`).join(', ')
   return { title: `${icon} ${alerts.length} alerts — ${worst.host}`, body }
 }
 
